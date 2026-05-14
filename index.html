@@ -1,0 +1,1535 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>媒体播放器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg: #0f0f0f;
+            --surface: #1a1a1a;
+            --surface-hover: #252525;
+            --border: #333;
+            --text: #fff;
+            --text-secondary: #aaa;
+            --text-muted: #666;
+            --accent: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --accent-solid: #667eea;
+            --danger: #ff4757;
+            --header-bg: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            --radius: 16px;
+            --radius-sm: 12px;
+            --shadow: none;
+            --font-size: 15px;
+            --upload-border: 2px dashed #444;
+            --player-bg: #000;
+            --toast-bg: rgba(0,0,0,0.9);
+            --thumb-bg: #252525;
+            --empty-color: #666;
+        }
+
+        [data-theme="kids"] {
+            --bg: linear-gradient(135deg, #fff5e6 0%, #e6f7ff 50%, #f0ffe6 100%);
+            --surface: #fff;
+            --surface-hover: #fff9f0;
+            --border: transparent;
+            --text: #5a4a3a;
+            --text-secondary: #8a7a6a;
+            --text-muted: #b0a090;
+            --accent: linear-gradient(135deg, #ff9a56 0%, #ff6b9d 50%, #c44569 100%);
+            --accent-solid: #ff6b9d;
+            --danger: #ff6b6b;
+            --header-bg: linear-gradient(135deg, #ffd93d 0%, #ff9a56 50%, #ff6b9d 100%);
+            --radius: 28px;
+            --radius-sm: 20px;
+            --shadow: 0 4px 20px rgba(255, 107, 157, 0.15), 0 2px 8px rgba(0,0,0,0.05);
+            --font-size: 16px;
+            --upload-border: 3px dashed #ffd93d;
+            --player-bg: linear-gradient(180deg, #fff5e6 0%, #ffe6f0 100%);
+            --toast-bg: linear-gradient(135deg, #ff9a56 0%, #ff6b9d 100%);
+            --thumb-bg: linear-gradient(135deg, #ffd93d 0%, #ff9a56 100%);
+            --empty-color: #b0a090;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: var(--bg);
+            background-attachment: fixed;
+            color: var(--text);
+            min-height: 100vh;
+            padding-bottom: 80px;
+            transition: all 0.5s ease;
+        }
+
+        .header {
+            padding: 20px;
+            text-align: center;
+            background: var(--header-bg);
+            border-bottom: 1px solid var(--border);
+            position: relative;
+            transition: all 0.5s ease;
+        }
+
+        [data-theme="kids"] .header {
+            border-bottom: none;
+            box-shadow: 0 4px 20px rgba(255, 157, 61, 0.3);
+        }
+
+        .header h1 {
+            font-size: 24px;
+            font-weight: 600;
+            color: #fff;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .theme-toggle {
+            position: absolute;
+            right: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.25);
+            border: 2px solid rgba(255,255,255,0.4);
+            cursor: pointer;
+            font-size: 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        .theme-toggle:active {
+            transform: translateY(-50%) scale(0.9);
+        }
+
+        .upload-area {
+            margin: 20px;
+            padding: 40px 20px;
+            border: var(--upload-border);
+            border-radius: var(--radius);
+            text-align: center;
+            background: var(--surface);
+            transition: all 0.3s ease;
+            cursor: pointer;
+            box-shadow: var(--shadow);
+            position: relative;
+            overflow: hidden;
+        }
+
+        [data-theme="kids"] .upload-area {
+            border-width: 3px;
+        }
+
+        [data-theme="kids"] .upload-area::before {
+            content: '';
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            width: 50px;
+            height: 50px;
+            background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ffd93d' d='M12 2l2.4 7.2h7.6l-6 4.8 2.4 7.2-6-4.8-6 4.8 2.4-7.2-6-4.8h7.6z'/%3E%3C/svg%3E") no-repeat center;
+            background-size: contain;
+            opacity: 0.4;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        [data-theme="kids"] .upload-area::after {
+            content: '';
+            position: absolute;
+            bottom: 5px;
+            left: 15px;
+            width: 35px;
+            height: 35px;
+            background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10' fill='%23ff6b9d' opacity='0.3'/%3E%3C/svg%3E") no-repeat center;
+            background-size: contain;
+            animation: float 4s ease-in-out infinite reverse;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-10px) rotate(5deg); }
+        }
+
+        .upload-area:active {
+            transform: scale(0.98);
+        }
+
+        .upload-area.highlight {
+            border-color: var(--accent-solid);
+            background: var(--surface-hover);
+        }
+
+        .upload-icon {
+            font-size: 48px;
+            margin-bottom: 12px;
+            opacity: 0.9;
+            transition: transform 0.3s ease;
+        }
+
+        [data-theme="kids"] .upload-icon {
+            font-size: 56px;
+            animation: bounce 2s ease-in-out infinite;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0) rotate(-5deg); }
+            50% { transform: translateY(-8px) rotate(5deg); }
+        }
+
+        .upload-text {
+            font-size: var(--font-size);
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+
+        [data-theme="kids"] .upload-text {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .upload-hint {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        [data-theme="kids"] .upload-hint {
+            font-size: 13px;
+        }
+
+        .tabs {
+            display: flex;
+            padding: 0 20px;
+            margin-bottom: 16px;
+            gap: 12px;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 12px;
+            text-align: center;
+            background: var(--surface);
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 14px;
+            font-weight: 500;
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            color: var(--text-secondary);
+        }
+
+        [data-theme="kids"] .tab {
+            border: 2px solid #ffe0b2;
+            font-size: 15px;
+            font-weight: 700;
+        }
+
+        .tab.active {
+            background: var(--accent);
+            border-color: transparent;
+            color: #fff;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(255, 107, 157, 0.4);
+        }
+
+        [data-theme="kids"] .tab.active {
+            box-shadow: 0 6px 20px rgba(255, 107, 157, 0.5);
+        }
+
+        .media-list {
+            padding: 0 20px;
+        }
+
+        .media-item {
+            display: flex;
+            align-items: center;
+            padding: 12px;
+            background: var(--surface);
+            border-radius: var(--radius-sm);
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 1px solid var(--border);
+            position: relative;
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+
+        [data-theme="kids"] .media-item {
+            border: 2px solid #ffe0b2;
+        }
+
+        [data-theme="kids"] .media-item:hover {
+            transform: translateY(-3px) rotate(1deg);
+            box-shadow: 0 8px 25px rgba(255, 107, 157, 0.2);
+        }
+
+        .media-item:active {
+            transform: scale(0.98);
+            background: var(--surface-hover);
+        }
+
+        [data-theme="kids"] .media-item:active {
+            transform: scale(0.97) rotate(-1deg);
+        }
+
+        .media-thumbnail {
+            width: 60px;
+            height: 60px;
+            border-radius: 8px;
+            background: var(--thumb-bg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            flex-shrink: 0;
+            margin-right: 12px;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        [data-theme="kids"] .media-thumbnail {
+            border-radius: 14px;
+            font-size: 28px;
+        }
+
+        .media-thumbnail img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .media-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .media-name {
+            font-size: var(--font-size);
+            font-weight: 600;
+            margin-bottom: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        [data-theme="kids"] .media-name {
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .media-meta {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        [data-theme="kids"] .media-meta {
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .media-actions {
+            display: flex;
+            gap: 8px;
+            margin-left: 8px;
+        }
+
+        .action-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: var(--surface-hover);
+            border: none;
+            color: var(--text);
+            font-size: 16px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+            border: 1px solid var(--border);
+        }
+
+        [data-theme="kids"] .action-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            border: 2px solid #ffe0e0;
+            background: linear-gradient(135deg, #fff0f0 0%, #fff5f5 100%);
+            font-size: 18px;
+        }
+
+        .action-btn:active {
+            transform: scale(0.9);
+        }
+
+        .action-btn.delete {
+            color: var(--danger);
+        }
+
+        [data-theme="kids"] .action-btn.delete {
+            background: linear-gradient(135deg, #ffe0e0 0%, #fff0f0 100%);
+            border-color: #ffcdd2;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--empty-color);
+        }
+
+        .empty-icon {
+            font-size: 64px;
+            margin-bottom: 16px;
+            opacity: 0.6;
+        }
+
+        [data-theme="kids"] .empty-icon {
+            font-size: 80px;
+            animation: bounce 2.5s ease-in-out infinite;
+        }
+
+        .empty-text {
+            font-size: 16px;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+
+        [data-theme="kids"] .empty-text {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .empty-hint {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .player-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: var(--player-bg);
+            z-index: 1000;
+            flex-direction: column;
+            transition: all 0.5s ease;
+        }
+
+        .player-modal.active {
+            display: flex;
+        }
+
+        .player-header {
+            display: flex;
+            align-items: center;
+            padding: 16px 20px;
+            background: var(--header-bg);
+            color: #fff;
+            box-shadow: var(--shadow);
+        }
+
+        .player-back {
+            font-size: 24px;
+            cursor: pointer;
+            padding: 4px;
+            margin-right: 12px;
+            transition: transform 0.2s ease;
+        }
+
+        .player-back:active {
+            transform: scale(0.9);
+        }
+
+        .player-title {
+            flex: 1;
+            font-size: 16px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .play-mode-toggle {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.2);
+            border: 2px solid rgba(255,255,255,0.4);
+            cursor: pointer;
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+            margin-left: 8px;
+        }
+
+        .play-mode-toggle:active {
+            transform: scale(0.9);
+        }
+
+        [data-theme="kids"] .play-mode-toggle {
+            border-radius: 12px;
+            width: 44px;
+            height: 44px;
+            font-size: 20px;
+        }
+
+        .player-content {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .player-content video,
+        .player-content audio {
+            max-width: 100%;
+            max-height: 100%;
+            border-radius: var(--radius-sm);
+            box-shadow: var(--shadow);
+        }
+
+        [data-theme="kids"] .player-content video {
+            border-radius: 24px;
+            border: 4px solid #fff;
+            box-shadow: 0 8px 30px rgba(255, 107, 157, 0.3);
+        }
+
+        .player-content audio {
+            width: 100%;
+        }
+
+        [data-theme="kids"] .player-content audio {
+            border-radius: 30px;
+        }
+
+        .audio-visual {
+            text-align: center;
+            padding: 40px;
+        }
+
+        .audio-visual-icon {
+            font-size: 120px;
+            margin-bottom: 24px;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        [data-theme="kids"] .audio-visual-icon {
+            font-size: 140px;
+            animation: dance 1.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 0.8; }
+            50% { transform: scale(1.05); opacity: 1; }
+        }
+
+        @keyframes dance {
+            0%, 100% { transform: scale(1) rotate(-5deg); }
+            25% { transform: scale(1.08) rotate(5deg); }
+            50% { transform: scale(1) rotate(-3deg); }
+            75% { transform: scale(1.05) rotate(3deg); }
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: var(--toast-bg);
+            color: #fff;
+            padding: 12px 24px;
+            border-radius: 24px;
+            font-size: 14px;
+            z-index: 2000;
+            opacity: 0;
+            transition: all 0.3s ease;
+            pointer-events: none;
+            border: 1px solid var(--border);
+            font-weight: 500;
+        }
+
+        [data-theme="kids"] .toast {
+            border-radius: 30px;
+            padding: 14px 28px;
+            font-size: 15px;
+            font-weight: 700;
+            box-shadow: 0 4px 20px rgba(255, 107, 157, 0.4);
+        }
+
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+
+        .progress-bar {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            height: 3px;
+            background: var(--accent);
+            border-radius: 0 0 0 12px;
+            transition: width 0.3s ease;
+        }
+
+        [data-theme="kids"] .progress-bar {
+            height: 5px;
+            border-radius: 0 0 0 20px;
+        }
+
+        .stats-bar {
+            display: flex;
+            justify-content: space-around;
+            padding: 16px 20px;
+            background: var(--surface);
+            margin: 0 20px 16px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            position: relative;
+            overflow: hidden;
+        }
+
+        [data-theme="kids"] .stats-bar {
+            border: 2px solid #ffe0b2;
+        }
+
+        [data-theme="kids"] .stats-bar::after {
+            content: '';
+            position: absolute;
+            top: -5px;
+            right: 10px;
+            width: 30px;
+            height: 30px;
+            background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff6b9d' opacity='0.3' d='M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z'/%3E%3C/svg%3E") no-repeat center;
+            background-size: contain;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--accent-solid);
+            transition: all 0.3s ease;
+        }
+
+        [data-theme="kids"] .stat-value {
+            font-size: 24px;
+            text-shadow: 0 2px 4px rgba(255, 107, 157, 0.3);
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 4px;
+            font-weight: 500;
+        }
+
+        [data-theme="kids"] .stat-label {
+            font-size: 13px;
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .timer-btn {
+            position: absolute;
+            left: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.25);
+            border: 2px solid rgba(255,255,255,0.4);
+            cursor: pointer;
+            font-size: 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        .timer-btn:active {
+            transform: translateY(-50%) scale(0.9);
+        }
+
+        .timer-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: var(--player-bg);
+            z-index: 1000;
+            flex-direction: column;
+            transition: all 0.5s ease;
+        }
+
+        .timer-modal.active {
+            display: flex;
+        }
+
+        .timer-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            gap: 30px;
+        }
+
+        .timer-display {
+            font-family: 'SF Mono', 'Courier New', monospace;
+            font-size: 72px;
+            font-weight: 700;
+            letter-spacing: 4px;
+            color: var(--accent-solid);
+            text-shadow: 0 0 20px rgba(102, 126, 234, 0.5), 0 0 40px rgba(102, 126, 234, 0.3);
+            transition: all 0.3s ease;
+        }
+
+        [data-theme="kids"] .timer-display {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-size: 64px;
+            color: var(--text);
+            text-shadow: 0 4px 12px rgba(255, 107, 157, 0.3);
+            letter-spacing: 2px;
+        }
+
+        .timer-progress-ring {
+            position: relative;
+            width: 280px;
+            height: 280px;
+        }
+
+        .timer-progress-ring svg {
+            transform: rotate(-90deg);
+            width: 100%;
+            height: 100%;
+        }
+
+        .timer-progress-ring .track {
+            fill: none;
+            stroke: var(--border);
+            stroke-width: 8;
+        }
+
+        [data-theme="kids"] .timer-progress-ring .track {
+            stroke: #ffe0b2;
+            stroke-width: 12;
+        }
+
+        .timer-progress-ring .progress {
+            fill: none;
+            stroke: url(#timerGradient);
+            stroke-width: 8;
+            stroke-linecap: round;
+            transition: stroke-dashoffset 0.3s ease;
+        }
+
+        [data-theme="kids"] .timer-progress-ring .progress {
+            stroke: url(#timerGradientKids);
+            stroke-width: 12;
+        }
+
+        .timer-ring-content {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+        }
+
+        .timer-ring-label {
+            font-size: 14px;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+        }
+
+        [data-theme="kids"] .timer-ring-label {
+            font-size: 15px;
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        .timer-ring-time {
+            font-family: 'SF Mono', 'Courier New', monospace;
+            font-size: 36px;
+            font-weight: 700;
+            color: var(--accent-solid);
+            text-shadow: 0 0 12px rgba(102, 126, 234, 0.4);
+        }
+
+        [data-theme="kids"] .timer-ring-time {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-size: 32px;
+            color: var(--text);
+            text-shadow: 0 2px 8px rgba(255, 107, 157, 0.3);
+        }
+
+        .timer-next-alert {
+            font-size: 14px;
+            color: var(--text-secondary);
+            text-align: center;
+        }
+
+        [data-theme="kids"] .timer-next-alert {
+            font-size: 15px;
+            font-weight: 600;
+        }
+
+        .timer-controls {
+            display: flex;
+            gap: 20px;
+        }
+
+        .timer-control-btn {
+            padding: 14px 36px;
+            border-radius: 30px;
+            border: none;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            color: #fff;
+        }
+
+        .timer-control-btn:active {
+            transform: scale(0.95);
+        }
+
+        .timer-control-btn.start {
+            background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+            box-shadow: 0 4px 15px rgba(67, 233, 123, 0.4);
+        }
+
+        .timer-control-btn.pause {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            box-shadow: 0 4px 15px rgba(245, 87, 108, 0.4);
+        }
+
+        .timer-control-btn.reset {
+            background: var(--surface-hover);
+            border: 1px solid var(--border);
+            color: var(--text);
+        }
+
+        [data-theme="kids"] .timer-control-btn.reset {
+            background: #fff;
+            border: 2px solid #ffe0b2;
+            color: var(--text);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+
+        [data-theme="kids"] .timer-control-btn {
+            border-radius: 24px;
+            font-size: 17px;
+            font-weight: 700;
+        }
+
+        .timer-status {
+            font-size: 13px;
+            color: var(--text-muted);
+            text-align: center;
+            margin-top: -10px;
+        }
+
+        [data-theme="kids"] .timer-status {
+            font-size: 14px;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        [data-theme="kids"] .header h1 {
+            text-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <button class="timer-btn" id="timerBtn" title="计时器">⏱️</button>
+        <h1 id="headerTitle">媒体播放器</h1>
+        <button class="theme-toggle" id="themeToggle" title="切换模式">🌙</button>
+    </div>
+
+    <div class="upload-area" id="uploadArea">
+        <div class="upload-icon" id="uploadIcon">📁</div>
+        <div class="upload-text" id="uploadText">点击或拖拽上传音视频</div>
+        <div class="upload-hint" id="uploadHint">支持 MP4, MOV, MP3, M4A, WAV 等格式</div>
+    </div>
+    <input type="file" id="fileInput" accept="audio/*,video/*" multiple>
+
+    <div class="stats-bar">
+        <div class="stat-item">
+            <div class="stat-value" id="totalCount">0</div>
+            <div class="stat-label" id="totalLabel">总文件</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-value" id="videoCount">0</div>
+            <div class="stat-label" id="videoLabel">视频</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-value" id="audioCount">0</div>
+            <div class="stat-label" id="audioLabel">音频</div>
+        </div>
+    </div>
+
+    <div class="tabs">
+        <div class="tab active" data-filter="all" id="tabAll">全部</div>
+        <div class="tab" data-filter="video" id="tabVideo">视频</div>
+        <div class="tab" data-filter="audio" id="tabAudio">音频</div>
+    </div>
+
+    <div class="media-list" id="mediaList"></div>
+
+    <div class="player-modal" id="playerModal">
+        <div class="player-header">
+            <div class="player-back" id="playerBack">←</div>
+            <div class="player-title" id="playerTitle"></div>
+            <button class="play-mode-toggle" id="playModeToggle" title="切换播放模式">🔁</button>
+        </div>
+        <div class="player-content" id="playerContent"></div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <div class="timer-modal" id="timerModal">
+        <div class="player-header">
+            <div class="player-back" id="timerBack">←</div>
+            <div class="player-title">计时器</div>
+        </div>
+        <div class="timer-content">
+            <svg width="0" height="0">
+                <defs>
+                    <linearGradient id="timerGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" style="stop-color:#667eea;stop-opacity:1" />
+                        <stop offset="100%" style="stop-color:#764ba2;stop-opacity:1" />
+                    </linearGradient>
+                    <linearGradient id="timerGradientKids" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" style="stop-color:#ffd93d;stop-opacity:1" />
+                        <stop offset="100%" style="stop-color:#ff6b9d;stop-opacity:1" />
+                    </linearGradient>
+                </defs>
+            </svg>
+            <div class="timer-progress-ring">
+                <svg viewBox="0 0 280 280">
+                    <circle class="track" cx="140" cy="140" r="120" />
+                    <circle class="progress" id="timerProgress" cx="140" cy="140" r="120" stroke-dasharray="754" stroke-dashoffset="0" />
+                </svg>
+                <div class="timer-ring-content">
+                    <div class="timer-ring-label">已用时间</div>
+                    <div class="timer-ring-time" id="timerDisplay">00:00:00</div>
+                </div>
+            </div>
+            <div class="timer-next-alert" id="timerNextAlert">下次提醒: 20:00</div>
+            <div class="timer-status" id="timerStatus">点击开始计时</div>
+            <div class="timer-controls">
+                <button class="timer-control-btn start" id="timerStartBtn">开始</button>
+                <button class="timer-control-btn reset" id="timerResetBtn">重置</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const DB_NAME = 'MediaPlayerDB';
+        const DB_VERSION = 1;
+        const STORE_NAME = 'mediaFiles';
+        const THEME_KEY = 'player_theme';
+        const PLAY_MODE_KEY = 'player_play_mode';
+
+        let db = null;
+        let currentFilter = 'all';
+        let mediaFiles = [];
+        let currentTheme = 'dark';
+        let currentPlayMode = 'loop';
+
+        let timerInterval = null;
+        let timerSeconds = 0;
+        let timerRunning = false;
+        let timerAlertCount = 0;
+        const ALERT_INTERVAL = 20 * 60;
+
+        const themeConfig = {
+            dark: {
+                toggleIcon: '🌙',
+                headerTitle: '媒体播放器',
+                uploadIcon: '📁',
+                uploadText: '点击或拖拽上传音视频',
+                uploadHint: '支持 MP4, MOV, MP3, M4A, WAV 等格式',
+                emptyIcon: '🎵',
+                audioIcon: '🎵',
+                tabAll: '全部',
+                tabVideo: '视频',
+                tabAudio: '音频',
+                totalLabel: '总文件',
+                videoLabel: '视频',
+                audioLabel: '音频',
+                deleteTitle: '删除',
+                confirmDelete: '确定要删除这个文件吗？',
+                deletedMsg: '文件已删除',
+                playModeLoop: '🔁 连续播放',
+                playModeSingle: '🔂 单曲播放',
+                timerTitle: '计时器',
+                timerStart: '开始',
+                timerPause: '暂停',
+                timerReset: '重置',
+                timerStatusIdle: '点击开始计时',
+                timerStatusRunning: '计时中...',
+                timerStatusPaused: '已暂停',
+                timerNextAlert: (min, sec) => `下次提醒: ${min}:${sec}`,
+                timerAlertMsg: (count) => `⏰ 已过去 ${count * 20} 分钟，休息一下！`,
+                processingMsg: (name) => `正在处理: ${name}...`,
+                uploadSuccess: (name) => `上传成功: ${name}`,
+                uploadFailed: (name) => `上传失败: ${name}`,
+                skipMsg: (name) => `跳过不支持的文件: ${name}`
+            },
+            kids: {
+                toggleIcon: '🎨',
+                headerTitle: '🌈 小小播放器',
+                uploadIcon: '📦',
+                uploadText: '把音视频放进来吧！',
+                uploadHint: '支持 MP4, MOV, MP3, M4A, WAV',
+                emptyIcon: '🧸',
+                audioIcon: '🎸',
+                tabAll: '全部',
+                tabVideo: '🎬 视频',
+                tabAudio: '🎵 音频',
+                totalLabel: '总数',
+                videoLabel: '视频',
+                audioLabel: '音频',
+                deleteTitle: '丢掉',
+                confirmDelete: '真的要丢掉这个文件吗？',
+                deletedMsg: '已经丢掉啦！',
+                playModeLoop: '🔁 连续播放',
+                playModeSingle: '🔂 单曲播放',
+                timerTitle: '⏰ 计时器',
+                timerStart: '开始',
+                timerPause: '暂停',
+                timerReset: '重置',
+                timerStatusIdle: '点我开始计时哦',
+                timerStatusRunning: '计时中...',
+                timerStatusPaused: '暂停啦',
+                timerNextAlert: (min, sec) => `下次提醒: ${min}:${sec}`,
+                timerAlertMsg: (count) => `⏰ 已经 ${count * 20} 分钟啦，休息一下吧！`,
+                processingMsg: (name) => `正在变魔法: ${name}...`,
+                uploadSuccess: (name) => `成功啦: ${name}`,
+                uploadFailed: (name) => `哎呀失败了: ${name}`,
+                skipMsg: (name) => `这个文件不认识: ${name}`
+            }
+        };
+
+        function initDB() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
+                request.onerror = () => reject(request.error);
+                request.onsuccess = () => {
+                    db = request.result;
+                    resolve(db);
+                };
+                request.onupgradeneeded = (event) => {
+                    const database = event.target.result;
+                    if (!database.objectStoreNames.contains(STORE_NAME)) {
+                        const store = database.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
+                        store.createIndex('type', 'type', { unique: false });
+                        store.createIndex('name', 'name', { unique: false });
+                    }
+                };
+            });
+        }
+
+        function saveFile(fileData) {
+            return new Promise((resolve, reject) => {
+                const transaction = db.transaction([STORE_NAME], 'readwrite');
+                const store = transaction.objectStore(STORE_NAME);
+                const request = store.add(fileData);
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        function getAllFiles() {
+            return new Promise((resolve, reject) => {
+                const transaction = db.transaction([STORE_NAME], 'readonly');
+                const store = transaction.objectStore(STORE_NAME);
+                const request = store.getAll();
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        function deleteFile(id) {
+            return new Promise((resolve, reject) => {
+                const transaction = db.transaction([STORE_NAME], 'readwrite');
+                const store = transaction.objectStore(STORE_NAME);
+                const request = store.delete(id);
+                request.onsuccess = () => resolve();
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        function generateThumbnail(file) {
+            return new Promise((resolve) => {
+                if (!file.type.startsWith('video/')) {
+                    resolve(null);
+                    return;
+                }
+                const video = document.createElement('video');
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                video.preload = 'metadata';
+                video.muted = true;
+                video.playsInline = true;
+                video.onloadedmetadata = () => {
+                    video.currentTime = Math.min(1, video.duration / 10);
+                };
+                video.onseeked = () => {
+                    canvas.width = video.videoWidth * 0.3;
+                    canvas.height = video.videoHeight * 0.3;
+                    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                    canvas.toBlob((blob) => {
+                        if (blob) {
+                            const reader = new FileReader();
+                            reader.onloadend = () => resolve(reader.result);
+                            reader.readAsDataURL(blob);
+                        } else {
+                            resolve(null);
+                        }
+                    }, 'image/jpeg', 0.7);
+                };
+                video.onerror = () => resolve(null);
+                const url = URL.createObjectURL(file);
+                video.src = url;
+            });
+        }
+
+        function formatSize(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2000);
+        }
+
+        function setTheme(theme) {
+            currentTheme = theme;
+            document.body.setAttribute('data-theme', theme === 'kids' ? 'kids' : '');
+            localStorage.setItem(THEME_KEY, theme);
+            applyThemeText();
+            renderMediaList();
+        }
+
+        function toggleTheme() {
+            const newTheme = currentTheme === 'dark' ? 'kids' : 'dark';
+            setTheme(newTheme);
+        }
+
+        function setPlayMode(mode) {
+            currentPlayMode = mode;
+            localStorage.setItem(PLAY_MODE_KEY, mode);
+            const btn = document.getElementById('playModeToggle');
+            const cfg = themeConfig[currentTheme];
+            btn.textContent = mode === 'loop' ? '🔁' : '🔂';
+            btn.title = mode === 'loop' ? cfg.playModeLoop : cfg.playModeSingle;
+        }
+
+        function togglePlayMode() {
+            const newMode = currentPlayMode === 'loop' ? 'single' : 'loop';
+            setPlayMode(newMode);
+            showToast(themeConfig[currentTheme][newMode === 'loop' ? 'playModeLoop' : 'playModeSingle']);
+        }
+
+        function applyThemeText() {
+            const cfg = themeConfig[currentTheme];
+            document.getElementById('themeToggle').textContent = cfg.toggleIcon;
+            document.getElementById('headerTitle').textContent = cfg.headerTitle;
+            document.getElementById('uploadIcon').textContent = cfg.uploadIcon;
+            document.getElementById('uploadText').textContent = cfg.uploadText;
+            document.getElementById('uploadHint').textContent = cfg.uploadHint;
+            document.getElementById('tabAll').textContent = cfg.tabAll;
+            document.getElementById('tabVideo').textContent = cfg.tabVideo;
+            document.getElementById('tabAudio').textContent = cfg.tabAudio;
+            document.getElementById('totalLabel').textContent = cfg.totalLabel;
+            document.getElementById('videoLabel').textContent = cfg.videoLabel;
+            document.getElementById('audioLabel').textContent = cfg.audioLabel;
+            document.querySelectorAll('.action-btn.delete').forEach(btn => {
+                btn.title = cfg.deleteTitle;
+            });
+        }
+
+        async function handleFiles(files) {
+            const uploadArea = document.getElementById('uploadArea');
+            uploadArea.classList.remove('highlight');
+            const cfg = themeConfig[currentTheme];
+
+            for (const file of files) {
+                if (!file.type.startsWith('audio/') && !file.type.startsWith('video/')) {
+                    showToast(cfg.skipMsg(file.name));
+                    continue;
+                }
+                try {
+                    showToast(cfg.processingMsg(file.name));
+                    const thumbnail = await generateThumbnail(file);
+                    const arrayBuffer = await file.arrayBuffer();
+                    const fileData = {
+                        name: file.name,
+                        type: file.type.startsWith('video/') ? 'video' : 'audio',
+                        mimeType: file.type,
+                        size: file.size,
+                        data: arrayBuffer,
+                        thumbnail: thumbnail,
+                        createdAt: Date.now()
+                    };
+                    await saveFile(fileData);
+                    showToast(cfg.uploadSuccess(file.name));
+                } catch (error) {
+                    showToast(cfg.uploadFailed(file.name));
+                    console.error(error);
+                }
+            }
+            await loadMediaFiles();
+        }
+
+        async function loadMediaFiles() {
+            const allFiles = await getAllFiles();
+            mediaFiles = allFiles.filter(f => f.data !== null);
+            renderMediaList();
+            updateStats();
+        }
+
+        function renderMediaList() {
+            const list = document.getElementById('mediaList');
+            const cfg = themeConfig[currentTheme];
+            const filtered = currentFilter === 'all'
+                ? mediaFiles
+                : mediaFiles.filter(f => f.type === currentFilter);
+
+            if (filtered.length === 0) {
+                const emptyType = currentFilter === 'all' ? '' : currentFilter === 'video' ? '视频' : '音频';
+                list.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">${cfg.emptyIcon}</div>
+                        <div class="empty-text">暂无${emptyType}文件</div>
+                        <div class="empty-hint">${cfg.uploadText}</div>
+                    </div>
+                `;
+                return;
+            }
+
+            list.innerHTML = filtered.map(file => `
+                <div class="media-item" data-id="${file.id}">
+                    <div class="media-thumbnail">
+                        ${file.thumbnail
+                            ? `<img src="${file.thumbnail}" alt="">`
+                            : (file.type === 'video' ? '🎬' : cfg.audioIcon)
+                        }
+                    </div>
+                    <div class="media-info">
+                        <div class="media-name">${file.name}</div>
+                        <div class="media-meta">${formatSize(file.size)} · ${new Date(file.createdAt).toLocaleDateString()}</div>
+                    </div>
+                    <div class="media-actions">
+                        <button class="action-btn delete" data-id="${file.id}" title="${cfg.deleteTitle}">🗑</button>
+                    </div>
+                    <div class="progress-bar" style="width: 0%"></div>
+                </div>
+            `).join('');
+
+            document.querySelectorAll('.media-item').forEach(item => {
+                item.addEventListener('click', (e) => {
+                    if (e.target.closest('.action-btn')) return;
+                    const id = parseInt(item.dataset.id);
+                    playMedia(id);
+                });
+            });
+
+            document.querySelectorAll('.action-btn.delete').forEach(btn => {
+                btn.addEventListener('click', async (e) => {
+                    e.stopPropagation();
+                    const id = parseInt(btn.dataset.id);
+                    if (confirm(cfg.confirmDelete)) {
+                        await deleteFile(id);
+                        await loadMediaFiles();
+                        showToast(cfg.deletedMsg);
+                    }
+                });
+            });
+        }
+
+        function updateStats() {
+            document.getElementById('totalCount').textContent = mediaFiles.length;
+            document.getElementById('videoCount').textContent = mediaFiles.filter(f => f.type === 'video').length;
+            document.getElementById('audioCount').textContent = mediaFiles.filter(f => f.type === 'audio').length;
+        }
+
+        function getFilteredList() {
+            return currentFilter === 'all'
+                ? mediaFiles
+                : mediaFiles.filter(f => f.type === currentFilter);
+        }
+
+        function playMedia(id) {
+            const file = mediaFiles.find(f => f.id === id);
+            if (!file) return;
+            const modal = document.getElementById('playerModal');
+            const title = document.getElementById('playerTitle');
+            const content = document.getElementById('playerContent');
+            const cfg = themeConfig[currentTheme];
+
+            title.textContent = file.name;
+            const blob = new Blob([file.data], { type: file.mimeType });
+            const src = URL.createObjectURL(blob);
+
+            if (file.type === 'video') {
+                content.innerHTML = `<video controls autoplay playsinline src="${src}"></video>`;
+            } else {
+                content.innerHTML = `
+                    <div style="width: 100%;">
+                        <div class="audio-visual">
+                            <div class="audio-visual-icon">${cfg.audioIcon}</div>
+                        </div>
+                        <audio controls autoplay src="${src}" style="width: 100%;"></audio>
+                    </div>
+                `;
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+
+            const mediaEl = modal.querySelector('video, audio');
+            if (mediaEl) {
+                mediaEl.addEventListener('error', () => {
+                    showToast('文件播放出错');
+                    content.innerHTML = `
+                        <div style="text-align: center; padding: 40px; color: var(--text-secondary);">
+                            <div style="font-size: 64px; margin-bottom: 16px;">😢</div>
+                            <div style="font-size: 18px; font-weight: 600; margin-bottom: 8px;">播放失败</div>
+                            <div style="font-size: 14px;">文件播放出错</div>
+                        </div>
+                    `;
+                });
+
+                mediaEl.addEventListener('ended', () => {
+                    URL.revokeObjectURL(src);
+                    if (currentPlayMode === 'single') return;
+                    const list = getFilteredList();
+                    const currentIndex = list.findIndex(f => f.id === id);
+                    if (currentIndex >= 0 && currentIndex < list.length - 1) {
+                        const nextFile = list[currentIndex + 1];
+                        playMedia(nextFile.id);
+                        showToast(`即将播放: ${nextFile.name}`);
+                    } else {
+                        showToast('列表播放完毕');
+                        setTimeout(() => closePlayer(), 1500);
+                    }
+                });
+            }
+        }
+
+        function closePlayer() {
+            const modal = document.getElementById('playerModal');
+            const content = document.getElementById('playerContent');
+            modal.classList.remove('active');
+            document.body.style.overflow = '';
+            content.innerHTML = '';
+        }
+
+        function formatTime(totalSeconds) {
+            const h = Math.floor(totalSeconds / 3600);
+            const m = Math.floor((totalSeconds % 3600) / 60);
+            const s = totalSeconds % 60;
+            return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+        }
+
+        function updateTimerUI() {
+            const cfg = themeConfig[currentTheme];
+            document.getElementById('timerDisplay').textContent = formatTime(timerSeconds);
+
+            const remaining = ALERT_INTERVAL - (timerSeconds % ALERT_INTERVAL);
+            const remMin = Math.floor(remaining / 60).toString().padStart(2, '0');
+            const remSec = (remaining % 60).toString().padStart(2, '0');
+            document.getElementById('timerNextAlert').textContent = cfg.timerNextAlert(remMin, remSec);
+
+            const progress = (timerSeconds % ALERT_INTERVAL) / ALERT_INTERVAL;
+            const circumference = 2 * Math.PI * 120;
+            const offset = circumference - progress * circumference;
+            document.getElementById('timerProgress').style.strokeDashoffset = offset;
+
+            const statusEl = document.getElementById('timerStatus');
+            const startBtn = document.getElementById('timerStartBtn');
+            if (!timerRunning && timerSeconds === 0) {
+                statusEl.textContent = cfg.timerStatusIdle;
+                startBtn.textContent = cfg.timerStart;
+                startBtn.className = 'timer-control-btn start';
+            } else if (timerRunning) {
+                statusEl.textContent = cfg.timerStatusRunning;
+                startBtn.textContent = cfg.timerPause;
+                startBtn.className = 'timer-control-btn pause';
+            } else {
+                statusEl.textContent = cfg.timerStatusPaused;
+                startBtn.textContent = cfg.timerStart;
+                startBtn.className = 'timer-control-btn start';
+            }
+        }
+
+        function startTimer() {
+            if (timerRunning) return;
+            timerRunning = true;
+            updateTimerUI();
+            timerInterval = setInterval(() => {
+                timerSeconds++;
+                const prevAlertCount = timerAlertCount;
+                timerAlertCount = Math.floor(timerSeconds / ALERT_INTERVAL);
+                if (timerAlertCount > prevAlertCount) {
+                    const cfg = themeConfig[currentTheme];
+                    showToast(cfg.timerAlertMsg(timerAlertCount));
+                }
+                updateTimerUI();
+            }, 1000);
+        }
+
+        function pauseTimer() {
+            timerRunning = false;
+            clearInterval(timerInterval);
+            timerInterval = null;
+            updateTimerUI();
+        }
+
+        function resetTimer() {
+            timerRunning = false;
+            clearInterval(timerInterval);
+            timerInterval = null;
+            timerSeconds = 0;
+            timerAlertCount = 0;
+            updateTimerUI();
+        }
+
+        function openTimer() {
+            document.getElementById('timerModal').classList.add('active');
+            document.body.style.overflow = 'hidden';
+            updateTimerUI();
+        }
+
+        function closeTimer() {
+            document.getElementById('timerModal').classList.remove('active');
+            document.body.style.overflow = '';
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            const savedTheme = localStorage.getItem(THEME_KEY);
+            if (savedTheme) {
+                setTheme(savedTheme);
+            }
+
+            const savedPlayMode = localStorage.getItem(PLAY_MODE_KEY);
+            if (savedPlayMode) {
+                setPlayMode(savedPlayMode);
+            } else {
+                setPlayMode('loop');
+            }
+
+            await initDB();
+            await loadMediaFiles();
+
+            const uploadArea = document.getElementById('uploadArea');
+            const fileInput = document.getElementById('fileInput');
+
+            uploadArea.addEventListener('click', () => fileInput.click());
+
+            fileInput.addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    handleFiles(e.target.files);
+                    fileInput.value = '';
+                }
+            });
+
+            uploadArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadArea.classList.add('highlight');
+            });
+
+            uploadArea.addEventListener('dragleave', () => {
+                uploadArea.classList.remove('highlight');
+            });
+
+            uploadArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                handleFiles(e.dataTransfer.files);
+            });
+
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                    tab.classList.add('active');
+                    currentFilter = tab.dataset.filter;
+                    renderMediaList();
+                });
+            });
+
+            document.getElementById('playerBack').addEventListener('click', closePlayer);
+            document.getElementById('playerModal').addEventListener('click', (e) => {
+                if (e.target.id === 'playerModal') {
+                    closePlayer();
+                }
+            });
+
+            document.getElementById('themeToggle').addEventListener('click', toggleTheme);
+            document.getElementById('playModeToggle').addEventListener('click', togglePlayMode);
+
+            document.getElementById('timerBtn').addEventListener('click', openTimer);
+            document.getElementById('timerBack').addEventListener('click', closeTimer);
+            document.getElementById('timerModal').addEventListener('click', (e) => {
+                if (e.target.id === 'timerModal') {
+                    closeTimer();
+                }
+            });
+
+            const timerStartBtn = document.getElementById('timerStartBtn');
+            timerStartBtn.addEventListener('click', () => {
+                if (timerRunning) {
+                    pauseTimer();
+                } else {
+                    startTimer();
+                }
+            });
+
+            document.getElementById('timerResetBtn').addEventListener('click', resetTimer);
+        });
+    </script>
+</body>
+</html>
